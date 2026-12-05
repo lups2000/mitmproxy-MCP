@@ -295,3 +295,4 @@ Current redaction includes:
 - `confdir`
 - `allow_hosts`
 - `ignore_hosts`
+- `scripts` (it would load and run arbitrary Python files)

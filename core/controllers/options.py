@@ -20,6 +20,8 @@ class OptionController:
         "ssl_verify_upstream_trusted_confdir",
         "allow_hosts",
         "ignore_hosts",
+        # Loads and runs arbitrary Python files inside mitmproxy.
+        "scripts",
     }
 
     def list_options(self, search: str | None = None) -> list[dict[str, Any]]:

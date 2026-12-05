@@ -1,4 +1,5 @@
 import pytest
+from mitmproxy.addons import script
 
 from core.controllers.mitmproxy_controller import MitmproxyController
 
@@ -61,3 +62,17 @@ def test_set_option_rejects_blocked_unknown_and_invalid_values(integration_env):
 
     with pytest.raises(ValueError):
         integration_env.controller.set_option("intercept", {"bad": "type"})
+
+
+def test_set_option_rejects_scripts_because_it_runs_arbitrary_code(integration_env, tmp_path):
+    # Setting scripts makes mitmproxy import and run the given Python files.
+    integration_env.master.addons.add(script.ScriptLoader())
+    marker = tmp_path / "executed"
+    payload = tmp_path / "payload.py"
+    payload.write_text(f"open({str(marker)!r}, 'w').close()\n")
+
+    with pytest.raises(ValueError, match="not allowed"):
+        integration_env.controller.set_option("scripts", [str(payload)])
+
+    assert integration_env.master.options.scripts == []
+    assert not marker.exists()
