@@ -45,6 +45,8 @@ def test_addon_load_registers_expected_options():
     class DummyLoader:
         def __init__(self) -> None:
             self.options = []
+            # A host tool that already provides a view, like mitmweb.
+            self.master = SimpleNamespace(addons=SimpleNamespace(get=lambda name: object()))
 
         def add_option(self, *args, **kwargs) -> None:
             self.options.append((args, kwargs))

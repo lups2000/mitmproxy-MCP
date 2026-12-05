@@ -122,6 +122,11 @@ Headless:
 .venv/bin/mitmdump -s addon.py --set mcp_transport=streamable-http --set mcp_port=8000
 ```
 
+mitmdump doesn't keep flows in memory by itself, so under mitmdump the addon keeps the
+newest `MITMPROXY_MCP_MAX_FLOWS` flows (default 1000) and drops older ones. Memory stays
+flat even if mitmdump runs for a long time. To keep the full history, also pass
+`-w traffic.mitm` and load the part you need with `import_flows`.
+
 Default endpoints:
 
 - proxy: `127.0.0.1:8080`
