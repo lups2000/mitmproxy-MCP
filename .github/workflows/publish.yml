@@ -1,0 +1,54 @@
+name: Publish
+
+# Runs when a version tag such as v0.1.0 is pushed. The tag must match the version
+# in pyproject.toml. Uploads use PyPI trusted publishing, so no API token is stored.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      # Lets the job prove its identity to PyPI (trusted publishing).
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Check that the tag matches the package version
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match version $version in pyproject.toml"
+            exit 1
+          fi
+
+      - name: Sync dependencies
+        run: uv sync --dev
+
+      - name: Run tests
+        run: uv run pytest -q
+
+      - name: Build package
+        run: uv build
+
+      - name: Check the built package installs and finds its addon script
+        run: |
+          uvx --from dist/*.whl mitmproxy-mcp-addon --version
+          test -f "$(uvx --from dist/*.whl mitmproxy-mcp-addon addon-path)"
+
+      - name: Publish to PyPI
+        run: uv publish --trusted-publishing always
