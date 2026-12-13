@@ -185,8 +185,8 @@ class FlowProjectionStore:
         redacted_query_items = redact_query_items(list(flow.request.query.items(multi=True)))
         redacted_query = "&".join(f"{name}={value}" for name, value in redacted_query_items)
         redacted_url = self._build_redacted_url(flow, redacted_query)
-        request_body_preview = redact_body_preview(_preview_bytes(flow.request.content))
-        response_body_preview = redact_body_preview(_preview_bytes(response.content) if response else "")
+        request_body_preview = _preview_bytes(flow.request.content)
+        response_body_preview = _preview_bytes(response.content) if response else ""
 
         return FlowDetail(
             id=flow.id,
@@ -250,8 +250,18 @@ class FlowProjectionStore:
 flow_projection_store = FlowProjectionStore()
 
 
+# Bodies up to this size are parsed whole for redaction. Previews are rebuilt on every
+# flow update on mitmproxy's event loop, so larger bodies are only decoded as far as
+# the preview needs, and their preview is redacted as text.
+MAX_BODY_BYTES_TO_PARSE = 1_000_000
+
+
 def _preview_bytes(data: bytes | None, limit: int = settings.body_preview_limit) -> str:
+    """Return the redacted start of a body, at most limit characters long."""
     if not data:
         return ""
 
-    return data[:limit].decode("utf-8", errors="replace")
+    if len(data) > MAX_BODY_BYTES_TO_PARSE:
+        # UTF-8 uses at most 4 bytes per character.
+        data = data[: limit * 4]
+    return redact_body_preview(data.decode("utf-8", errors="replace"), limit)

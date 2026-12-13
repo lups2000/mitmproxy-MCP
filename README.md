@@ -311,9 +311,13 @@ The MCP read model is redacted by default.
 
 Current redaction includes:
 
-- sensitive headers
-- sensitive query parameters
-- secret-like fields in body previews
+- sensitive headers, such as `Authorization` and `Cookie`
+- sensitive query parameters, such as `token` and `api_key`
+- secret-like fields, such as `password` and `token`, in JSON and form-encoded body previews.
+  The whole body is redacted before the preview is cut, so secrets near the start of long
+  bodies don't leak
+
+Other body formats, such as XML or multipart uploads, aren't redacted.
 
 ## Option Safety
 

@@ -1,3 +1,6 @@
+import json
+
+import mitmproxy_mcp_addon.store as store_module
 from mitmproxy_mcp_addon.store import FlowProjectionStore, _preview_bytes
 from tests.helpers import make_http_flow
 
@@ -150,3 +153,34 @@ def test_store_without_limit_keeps_every_flow():
 
     store.replace_from_mitmproxy_flows(flows)
     assert store.get_flow_count() == 2000
+
+
+
+def _request_preview(flow) -> str:
+    store = FlowProjectionStore()
+    store.add_from_mitmproxy_flow(flow)
+    return store.get_flow(flow.id)["request_body_preview"]
+
+
+def test_flow_preview_does_not_leak_password_from_long_json_body():
+    body = json.dumps({"user": {"name": "alice", "password": "hunter2"}, "items": list(range(200))}).encode()
+    preview = _request_preview(make_http_flow(request_body=body))
+
+    assert len(body) > 200
+    assert "hunter2" not in preview
+    assert len(preview) <= 200
+
+
+def test_flow_preview_does_not_leak_password_from_form_body():
+    preview = _request_preview(make_http_flow(request_body=b"username=alice&password=hunter2"))
+
+    assert "hunter2" not in preview
+    assert preview.startswith("username=alice&password=")
+
+
+def test_flow_preview_of_very_large_body_is_redacted_without_parsing_it(monkeypatch):
+    # Bodies above the size limit are only decoded as far as the preview needs.
+    monkeypatch.setattr(store_module, "MAX_BODY_BYTES_TO_PARSE", 100)
+    body = json.dumps({"password": "hunter2", "items": list(range(500))}).encode()
+
+    assert "hunter2" not in _request_preview(make_http_flow(request_body=body))
