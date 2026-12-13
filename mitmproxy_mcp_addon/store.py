@@ -184,7 +184,11 @@ class FlowProjectionStore:
         redacted_response_headers = redact_headers(dict(response.headers) if response else {})
         redacted_query_items = redact_query_items(list(flow.request.query.items(multi=True)))
         redacted_query = "&".join(f"{name}={value}" for name, value in redacted_query_items)
-        redacted_url = self._build_redacted_url(flow, redacted_query)
+        # request.host is the server's IP in local, transparent, and WireGuard mode.
+        host = flow.request.pretty_host
+        # request.path includes the query string, which may only appear redacted.
+        path = flow.request.path.split("?", 1)[0]
+        redacted_url = self._build_redacted_url(flow, host, path, redacted_query)
         request_body_preview = _preview_bytes(flow.request.content)
         response_body_preview = _preview_bytes(response.content) if response else ""
 
@@ -194,9 +198,10 @@ class FlowProjectionStore:
             method=flow.request.method,
             url=redacted_url,
             scheme=flow.request.scheme,
-            host=flow.request.host,
+            host=host,
             port=flow.request.port,
-            path=flow.request.path,
+            server_address=_server_address(flow),
+            path=path,
             query=redacted_query,
             http_version=flow.request.http_version,
             status_code=response.status_code if response else None,
@@ -240,11 +245,20 @@ class FlowProjectionStore:
             comment=flow.comment,
         )
 
-    def _build_redacted_url(self, flow: http.HTTPFlow, redacted_query: str) -> str:
+    def _build_redacted_url(self, flow: http.HTTPFlow, host: str, path: str, redacted_query: str) -> str:
         default_port = 443 if flow.request.scheme == "https" else 80
         port_part = "" if flow.request.port == default_port else f":{flow.request.port}"
+        host_part = f"[{host}]" if ":" in host else host
         query_part = f"?{redacted_query}" if redacted_query else ""
-        return f"{flow.request.scheme}://{flow.request.host}{port_part}{flow.request.path}{query_part}"
+        return f"{flow.request.scheme}://{host_part}{port_part}{path}{query_part}"
+
+
+def _server_address(flow: http.HTTPFlow) -> str | None:
+    peername = flow.server_conn.peername
+    if not peername:
+        return None
+    ip, port = peername[0], peername[1]
+    return f"[{ip}]:{port}" if ":" in ip else f"{ip}:{port}"
 
 
 flow_projection_store = FlowProjectionStore()

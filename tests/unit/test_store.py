@@ -1,5 +1,8 @@
 import json
 
+import pytest
+from mitmproxy import http
+
 import mitmproxy_mcp_addon.store as store_module
 from mitmproxy_mcp_addon.store import FlowProjectionStore, _preview_bytes
 from tests.helpers import make_http_flow
@@ -184,3 +187,66 @@ def test_flow_preview_of_very_large_body_is_redacted_without_parsing_it(monkeypa
     body = json.dumps({"password": "hunter2", "items": list(range(500))}).encode()
 
     assert "hunter2" not in _request_preview(make_http_flow(request_body=body))
+
+
+def _local_mode_flow(http_version: bytes, authority: bytes, host_header: str | None):
+    # request.host is the IP; the domain is in the Host header or HTTP/2 authority.
+    flow = make_http_flow()
+    headers = http.Headers(host=host_header) if host_header else http.Headers()
+    flow.request = http.Request(
+        host="203.0.113.10",
+        port=443,
+        method=b"GET",
+        scheme=b"https",
+        authority=authority,
+        path=b"/news?token=secret",
+        http_version=http_version,
+        headers=headers,
+        content=b"",
+        trailers=None,
+        timestamp_start=1.0,
+        timestamp_end=2.0,
+    )
+    flow.server_conn.peername = ("203.0.113.10", 443)
+    return flow
+
+
+@pytest.mark.parametrize(
+    ("http_version", "authority", "host_header"),
+    [
+        (b"HTTP/2.0", b"www.example.com", None),
+        (b"HTTP/1.1", b"", "www.example.com"),
+    ],
+)
+def test_local_mode_flow_shows_domain_not_ip(http_version, authority, host_header):
+    store = FlowProjectionStore()
+    flow = _local_mode_flow(http_version, authority, host_header)
+    store.add_from_mitmproxy_flow(flow)
+
+    detail = store.get_flow(flow.id)
+    assert detail["host"] == "www.example.com"
+    assert detail["url"] == "https://www.example.com/news?token=[REDACTED]"
+    assert detail["server_address"] == "203.0.113.10:443"
+    assert store.list_flows(host="www.example.com")[0]["id"] == flow.id
+    assert store.list_flows()[0]["url"].startswith("https://www.example.com/")
+
+
+def test_server_address_formats_ipv6_with_brackets():
+    store = FlowProjectionStore()
+    flow = _local_mode_flow(b"HTTP/2.0", b"api.example.com", None)
+    flow.server_conn.peername = ("2001:db8::1", 443, 0, 0)
+    store.add_from_mitmproxy_flow(flow)
+
+    assert store.get_flow(flow.id)["server_address"] == "[2001:db8::1]:443"
+
+
+def test_query_secrets_dont_leak_through_path_or_url():
+    store = FlowProjectionStore()
+    flow = make_http_flow(url="https://example.com/login?user=alice&token=abc123")
+    store.add_from_mitmproxy_flow(flow)
+
+    for result in (store.get_flow(flow.id), store.list_flows()[0]):
+        assert result["path"] == "/login"
+        assert result["query"] == "user=alice&token=[REDACTED]"
+        assert result["url"] == "https://example.com/login?user=alice&token=[REDACTED]"
+        assert "abc123" not in json.dumps(result)

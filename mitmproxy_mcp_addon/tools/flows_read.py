@@ -20,7 +20,9 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         HTTP flow state without exposing raw unredacted objects.
         Use this for browsing traffic before calling get_captured_flow or a
         state-changing flow tool.
-        Filters are combined with AND semantics. error_only includes HTTP 4xx/5xx
+        Filters are combined with AND semantics. host is the domain as shown in mitmweb
+        (for example www.example.com) and must match exactly. path_contains matches the
+        URL path without the query string. error_only includes HTTP 4xx/5xx
         responses and mitmproxy transport errors. limit and offset are for pagination.
         """
         return flow_projection_store.list_flows(

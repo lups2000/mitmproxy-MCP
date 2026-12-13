@@ -33,6 +33,7 @@ class FlowDetail:
     scheme: str
     host: str
     port: int
+    server_address: str | None
     path: str
     query: str
     http_version: str
