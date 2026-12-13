@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from collections.abc import Sequence
 from concurrent.futures import Future
 from typing import Any
+from typing import TypeVar
 from typing import cast
 
+from mitmproxy import exceptions
 from mitmproxy import flow as mitm_flow
 from mitmproxy import http
 from mitmproxy.master import Master
+
+T = TypeVar("T")
 
 
 class FlowController:
@@ -235,6 +240,46 @@ class FlowController:
 
         master.event_loop.call_soon_threadsafe(_duplicate_flow)
         return result.result(timeout=5)
+
+    def resolve_flow_ids(self, flow_filter: str) -> list[str]:
+        return self._run_with_filtered_flows(flow_filter, lambda master, flows: [flow.id for flow in flows])
+
+    def mark_flows(self, flow_filter: str, marker: str) -> dict[str, Any]:
+        def _mark(master: Master, flows: list[http.HTTPFlow]) -> dict[str, Any]:
+            if flows:
+                master.commands.call("flow.mark", flows, marker)
+            return {"filter": flow_filter, "marker": marker or None, "marked_count": len(flows)}
+
+        return self._run_with_filtered_flows(flow_filter, _mark)
+
+    def comment_flows(self, flow_filter: str, comment: str) -> dict[str, Any]:
+        def _comment(master: Master, flows: list[http.HTTPFlow]) -> dict[str, Any]:
+            if flows:
+                master.commands.call("flow.comment", flows, comment)
+            return {"filter": flow_filter, "comment": comment, "commented_count": len(flows)}
+
+        return self._run_with_filtered_flows(flow_filter, _comment)
+
+    def _run_with_filtered_flows(self, flow_filter: str, action: Callable[[Master, list[http.HTTPFlow]], T]) -> T:
+        master = self._require_master()
+        result: Future[T] = Future()
+
+        def _run() -> None:
+            try:
+                try:
+                    flows = self._resolve_http_flows(master, flow_filter)
+                except exceptions.CommandError as exc:
+                    raise ValueError(
+                        f"{exc}. Use mitmproxy filter syntax, for example "
+                        "'~u example', '~d example.com & ~c 404', or '@marked'."
+                    ) from exc
+                result.set_result(action(master, flows))
+            except Exception as exc:
+                result.set_exception(exc)
+
+        master.event_loop.call_soon_threadsafe(_run)
+        # Body filters such as ~bs can be slow on large sessions.
+        return result.result(timeout=30)
 
     def _resolve_http_flow(self, master: Master, flow_id: str) -> http.HTTPFlow:
         flows = self._resolve_http_flows(master, f"@{flow_id}")

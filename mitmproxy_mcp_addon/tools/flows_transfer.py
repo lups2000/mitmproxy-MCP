@@ -8,8 +8,8 @@ def register_flow_transfer_tools(mcp: FastMCP) -> None:
     def clear_captured_flows() -> dict[str, int]:
         """Clear all flows from mitmproxy's real view/store.
 
-        This changes real mitmproxy state, removes flows from mitmweb, and clears
-        the MCP flow projection as well.
+        This changes real mitmproxy state, removes flows from the mitmproxy UI, and
+        clears the MCP flow projection as well.
         Use this when you want to reset the current captured-flow workspace.
         This is destructive for the current in-memory flow set.
         Use delete_flow if you want to remove only one flow.
@@ -20,7 +20,7 @@ def register_flow_transfer_tools(mcp: FastMCP) -> None:
     def delete_flow(flow_id: str) -> dict:
         """Delete one flow from mitmproxy's real view/store.
 
-        This changes real mitmproxy state, removes the flow from mitmweb, and
+        This changes real mitmproxy state, removes the flow from the mitmproxy UI, and
         removes it from the MCP flow projection.
         Use this when a single captured flow should be removed entirely.
         flow_id must be a mitmproxy flow id returned by a flow-listing tool.
@@ -47,7 +47,7 @@ def register_flow_transfer_tools(mcp: FastMCP) -> None:
         """Duplicate one flow in mitmproxy's real view/store without sending it.
 
         This changes real mitmproxy state by creating another visible flow in the
-        view and in mitmweb, but it does not send network traffic.
+        mitmproxy UI, but it does not send network traffic.
         Use this when you want a second copy to inspect, mark, or later replay.
         flow_id must be a mitmproxy flow id returned by a flow-listing tool.
         Use replay_flow if you want to send the request again.
@@ -58,8 +58,8 @@ def register_flow_transfer_tools(mcp: FastMCP) -> None:
     def import_flows(path: str) -> dict:
         """Import flows from a mitmproxy flow file or HAR file into mitmproxy's real view/store.
 
-        This changes real mitmproxy state, so imported flows appear in mitmweb and
-        become available through the MCP read tools.
+        This changes real mitmproxy state, so imported flows appear in the mitmproxy UI
+        and become available through the MCP read tools.
         Use this when you want to inspect or work with historical traffic, not only
         live captured traffic.
         path should point to a readable HAR file or mitmproxy dump file on disk.

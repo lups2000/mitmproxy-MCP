@@ -1,5 +1,6 @@
 from mcp.server.fastmcp import FastMCP
 
+from ..controllers import mitmproxy_controller
 from ..store import flow_projection_store
 
 
@@ -8,6 +9,7 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
     def list_captured_flows(
         limit: int = 20,
         offset: int = 0,
+        flow_filter: str | None = None,
         error_only: bool = False,
         host: str | None = None,
         method: str | None = None,
@@ -20,14 +22,23 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         HTTP flow state without exposing raw unredacted objects.
         Use this for browsing traffic before calling get_captured_flow or a
         state-changing flow tool.
-        Filters are combined with AND semantics. host is the domain as shown in mitmweb
-        (for example www.example.com) and must match exactly. path_contains matches the
-        URL path without the query string. error_only includes HTTP 4xx/5xx
-        responses and mitmproxy transport errors. limit and offset are for pagination.
+        flow_filter is a mitmproxy filter expression, the same syntax as the mitmproxy
+        UI's search, and is the most flexible way to find flows:
+        ~u text (anywhere in the URL, domain included), ~d example.com (domain and
+        subdomains), ~c 404 (status code), ~m POST, ~t json (content type),
+        ~h text / ~hq / ~hs (headers), ~b text / ~bq / ~bs (bodies), ~e (errors),
+        ~marked. Combine with & (and), | (or), ! (not), and parentheses, for example
+        "~d example.com & ~c 500" or "~u login | ~u auth". Values are regular
+        expressions; quote values that contain spaces.
+        All filters are combined with AND semantics. host is the domain as shown in the
+        mitmproxy UI and must match exactly. path_contains matches the URL path without the
+        query string. error_only includes HTTP 4xx/5xx responses and mitmproxy
+        transport errors. limit and offset are for pagination.
         """
         return flow_projection_store.list_flows(
             limit=limit,
             offset=offset,
+            flow_ids=_matching_flow_ids(flow_filter),
             marked=None,
             error_only=error_only,
             host=host,
@@ -50,6 +61,7 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
 
     @mcp.tool()
     def get_flow_count(
+        flow_filter: str | None = None,
         marked: bool | None = None,
         error_only: bool = False,
         host: str | None = None,
@@ -62,11 +74,12 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         This reads from the MCP flow projection and does not modify mitmproxy state.
         Use this before listing when you want result size, pagination planning,
         or a cheap existence check.
-        It supports the same main filters as list_captured_flows, and those filters
-        are combined with AND semantics.
+        It supports the same filters as list_captured_flows, including flow_filter,
+        and those filters are combined with AND semantics.
         """
         return {
             "count": flow_projection_store.get_flow_count(
+                flow_ids=_matching_flow_ids(flow_filter),
                 marked=marked,
                 error_only=error_only,
                 host=host,
@@ -94,7 +107,7 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         """List redacted summaries for flows with any mitmproxy marker set.
 
         This reads from the MCP flow projection and reflects the real marker state
-        currently visible in mitmproxy and mitmweb.
+        currently visible in the mitmproxy UI.
         Use this after mark_flow when you want to review the current marked subset.
         limit and offset are for pagination.
         """
@@ -117,3 +130,7 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
             intercepted=True,
             error_only=False,
         )
+
+
+def _matching_flow_ids(flow_filter: str | None) -> list[str] | None:
+    return mitmproxy_controller.resolve_flow_ids(flow_filter) if flow_filter else None

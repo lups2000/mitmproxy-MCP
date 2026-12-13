@@ -38,3 +38,29 @@ def make_http_flow(
     if error_message:
         flow.error = mitm_flow.Error(error_message)
     return flow
+
+
+def make_local_mode_flow(
+    http_version: bytes = b"HTTP/2.0",
+    authority: bytes = b"www.example.com",
+    host_header: str | None = None,
+) -> http.HTTPFlow:
+    # request.host is the IP; the domain is in the Host header or HTTP/2 authority.
+    flow = make_http_flow()
+    headers = http.Headers(host=host_header) if host_header else http.Headers()
+    flow.request = http.Request(
+        host="203.0.113.10",
+        port=443,
+        method=b"GET",
+        scheme=b"https",
+        authority=authority,
+        path=b"/news?token=secret",
+        http_version=http_version,
+        headers=headers,
+        content=b"",
+        trailers=None,
+        timestamp_start=1.0,
+        timestamp_end=2.0,
+    )
+    flow.server_conn.peername = ("203.0.113.10", 443)
+    return flow

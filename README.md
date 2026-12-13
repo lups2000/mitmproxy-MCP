@@ -37,13 +37,13 @@ Important product constraint:
 - this project is **addon-first**
 - it is **not** a standalone `stdio` MCP server
 
-## Tool Overview (23 Tools)
+## Tool Overview (25 Tools)
 
 ### Read / inspect
 
 - `list_captured_flows`: browse redacted flow summaries with filtering and pagination
 - `get_captured_flow`: inspect one flow in detail
-- `get_flow_count`: count flows matching the main filters
+- `get_flow_count`: count flows matching the same filters
 - `diff_flows`: compare two redacted captured flows field by field
 - `list_marked_flows`: show flows that currently have a mitmproxy marker
 - `get_intercepted_flows`: show flows that are currently intercepted
@@ -53,6 +53,8 @@ Important product constraint:
 - `mark_flow`: add a colored mitmproxy marker to a flow
 - `unmark_flow`: remove the current marker
 - `comment_flow`: attach or replace a mitmproxy comment
+- `mark_flows`: mark every flow matching a filter
+- `comment_flows`: comment every flow matching a filter
 
 ### Intercept / control
 
@@ -76,6 +78,17 @@ Important product constraint:
 - `revert_flow`: revert a modified flow to its backup state
 - `delete_flow`: remove one flow from mitmproxy
 - `clear_captured_flows`: remove all flows from mitmproxy
+
+### Filters
+
+`list_captured_flows`, `get_flow_count`, `mark_flows`, and `comment_flows` accept a
+[mitmproxy filter expression](https://docs.mitmproxy.org/stable/concepts/filters/),
+the same syntax as the mitmproxy UI's search. For example:
+
+- `~u example`: "example" anywhere in the URL
+- `~d example.com & ~c 500`: server errors from example.com and its subdomains
+- `~m POST & ~bq password`: POST requests with "password" in the body
+- `!~t image`: everything except images
 
 ## Quick Start
 
@@ -318,6 +331,11 @@ Current redaction includes:
   bodies don't leak
 
 Other body formats, such as XML or multipart uploads, aren't redacted.
+
+Redaction keeps secrets out of what the agent reads, but it isn't a security boundary.
+Filters run on the real flows, so an agent can test whether a header or body matches a
+guessed value, and `export_flows` writes unredacted flows to disk. Don't rely on
+redaction against an agent you don't trust.
 
 ## Option Safety
 

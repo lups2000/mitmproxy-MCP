@@ -9,7 +9,7 @@ def register_flow_control_tools(mcp: FastMCP) -> None:
         """Enable or disable mitmproxy interception using a mitmproxy filter expression.
 
         This changes real mitmproxy runtime state and affects how future matching
-        flows are paused in mitmproxy and mitmweb.
+        flows are paused, as shown in the mitmproxy UI.
         Use this when you want new matching flows to stop for inspection before
         resuming or killing them.
         flow_filter should be a valid mitmproxy filter such as ~u example.com,
@@ -55,8 +55,8 @@ def register_flow_control_tools(mcp: FastMCP) -> None:
     def revert_flow(flow_id: str) -> dict:
         """Revert one modified real flow to its last backed-up mitmproxy state.
 
-        This changes real mitmproxy state and is reflected in mitmweb and the MCP
-        read projection.
+        This changes real mitmproxy state and is reflected in the mitmproxy UI and the
+        MCP read projection.
         Use this after flow modifications when a backed-up prior state should be
         restored.
         flow_id must be a mitmproxy flow id. A flow can only be reverted if

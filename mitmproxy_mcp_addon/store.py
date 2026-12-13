@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Collection
 from dataclasses import asdict
 from datetime import UTC, datetime
 import threading
@@ -50,6 +51,7 @@ class FlowProjectionStore:
         method: str | None = None,
         status_code: int | None = None,
         path_contains: str | None = None,
+        flow_ids: Collection[str] | None = None,
     ) -> list[dict[str, Any]]:
         with self._lock:
             matching_flows = self._filter_flows(
@@ -60,6 +62,7 @@ class FlowProjectionStore:
                 method=method,
                 status_code=status_code,
                 path_contains=path_contains,
+                flow_ids=flow_ids,
             )
         paginated_flows = matching_flows[offset : offset + limit]
         return [asdict(self._to_summary(flow)) for flow in paginated_flows]
@@ -108,6 +111,7 @@ class FlowProjectionStore:
         method: str | None = None,
         status_code: int | None = None,
         path_contains: str | None = None,
+        flow_ids: Collection[str] | None = None,
     ) -> int:
         with self._lock:
             return len(
@@ -119,6 +123,7 @@ class FlowProjectionStore:
                     method=method,
                     status_code=status_code,
                     path_contains=path_contains,
+                    flow_ids=flow_ids,
                 )
             )
 
@@ -145,11 +150,15 @@ class FlowProjectionStore:
         method: str | None = None,
         status_code: int | None = None,
         path_contains: str | None = None,
+        flow_ids: Collection[str] | None = None,
     ) -> list[FlowDetail]:
         normalized_method = method.upper() if method is not None else None
+        allowed_ids = set(flow_ids) if flow_ids is not None else None
         matching_flows: list[FlowDetail] = []
 
         for flow in self._flows.values():
+            if allowed_ids is not None and flow.id not in allowed_ids:
+                continue
             if marked is not None and flow.marked != marked:
                 continue
 
