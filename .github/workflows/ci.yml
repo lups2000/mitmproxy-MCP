@@ -25,7 +25,15 @@ jobs:
         run: uv sync --dev
 
       - name: Compile Python files
-        run: uv run python -m compileall core addon.py
+        run: uv run python -m compileall mitmproxy_mcp_addon addon.py
 
       - name: Run tests
         run: uv run pytest -q
+
+      - name: Build package
+        run: uv build
+
+      - name: Check the built package installs and finds its addon script
+        run: |
+          uvx --from dist/*.whl mitmproxy-mcp-addon --version
+          test -f "$(uvx --from dist/*.whl mitmproxy-mcp-addon addon-path)"

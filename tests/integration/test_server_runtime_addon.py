@@ -4,9 +4,8 @@ from types import SimpleNamespace
 import pytest
 from mitmproxy.test import tflow
 
-from core.addon import MCPFlowCaptureAddon
-from core.runtime import run_mitmproxy
-from core.server import SUPPORTED_TRANSPORTS, _validate_transport, main, run_transport_async
+from mitmproxy_mcp_addon.addon import MCPFlowCaptureAddon
+from mitmproxy_mcp_addon.server import SUPPORTED_TRANSPORTS, _validate_transport, run_transport_async
 from tests.helpers import make_http_flow
 
 
@@ -27,8 +26,8 @@ def test_run_transport_async_dispatches_to_selected_transport(monkeypatch):
     async def sse():
         called.append("sse")
 
-    monkeypatch.setattr("core.server.mcp.run_streamable_http_async", streamable)
-    monkeypatch.setattr("core.server.mcp.run_sse_async", sse)
+    monkeypatch.setattr("mitmproxy_mcp_addon.server.mcp.run_streamable_http_async", streamable)
+    monkeypatch.setattr("mitmproxy_mcp_addon.server.mcp.run_sse_async", sse)
 
     asyncio.run(run_transport_async("streamable-http"))
     asyncio.run(run_transport_async("sse"))
@@ -36,9 +35,19 @@ def test_run_transport_async_dispatches_to_selected_transport(monkeypatch):
     assert called == ["streamable", "sse"]
 
 
-def test_server_main_raises():
-    with pytest.raises(RuntimeError):
-        main()
+
+@pytest.mark.parametrize("failure", [SystemExit(1), OSError("boom")])
+def test_mcp_server_failure_is_logged_instead_of_ending_thread_silently(monkeypatch, caplog, failure):
+    # uvicorn raises SystemExit when the MCP port is already in use.
+    async def failing_transport(transport):
+        raise failure
+
+    monkeypatch.setattr("mitmproxy_mcp_addon.addon.run_transport_async", failing_transport)
+
+    MCPFlowCaptureAddon()._run_mcp_server("streamable-http")
+
+    assert "MCP server on" in caplog.text
+    assert "--set mcp_port=PORT" in caplog.text
 
 
 def test_addon_load_registers_expected_options():
@@ -221,41 +230,3 @@ def test_addon_handlers_ignore_non_http_flows(addon_env, mcp_tools):
     addon_env.addon._handle_store_remove(dummy)
     assert mcp_tools["list_captured_flows"]() == []
 
-
-def test_run_mitmproxy_builds_master_and_applies_settings(monkeypatch):
-    events = []
-
-    class DummyAddons:
-        def add(self, *addons):
-            events.append(("addons", len(addons)))
-
-    class DummyOptions:
-        def __init__(self, **kwargs):
-            self.kwargs = kwargs
-
-    class DummyMaster:
-        def __init__(self, opts, with_termlog, with_dumper):
-            events.append(("init", opts.kwargs, with_termlog, with_dumper))
-            self.addons = DummyAddons()
-            self.options = SimpleNamespace(update=lambda **kwargs: events.append(("update", kwargs)))
-
-        async def run(self):
-            events.append(("run", None))
-
-    monkeypatch.setattr("core.runtime.options.Options", DummyOptions)
-    monkeypatch.setattr("core.runtime.DumpMaster", DummyMaster)
-    monkeypatch.setattr("core.runtime.mitm_addons", [object()])
-    monkeypatch.setattr(
-        "core.runtime.settings",
-        SimpleNamespace(
-            proxy_host="127.0.0.1",
-            proxy_port=8080,
-            mcp_host="127.0.0.1",
-            mcp_port=8000,
-            mcp_transport="streamable-http",
-        ),
-    )
-
-    asyncio.run(run_mitmproxy())
-
-    assert [event[0] for event in events] == ["init", "addons", "update", "run"]

@@ -2,7 +2,7 @@ import importlib
 
 import pytest
 
-import core.config as config
+import mitmproxy_mcp_addon.config as config
 
 
 def test_get_bool_true_variants(monkeypatch):
@@ -29,16 +29,14 @@ def test_get_int_default(monkeypatch):
 
 
 def test_load_settings(monkeypatch):
-    monkeypatch.setenv("MITMPROXY_MCP_PROXY_HOST", "0.0.0.0")
-    monkeypatch.setenv("MITMPROXY_MCP_PROXY_PORT", "9000")
+    monkeypatch.setenv("MITMPROXY_MCP_MAX_FLOWS", "9000")
     monkeypatch.setenv("MITMPROXY_MCP_REDACT_HEADERS", "false")
     loaded = config.load_settings()
-    assert loaded.proxy_host == "0.0.0.0"
-    assert loaded.proxy_port == 9000
+    assert loaded.max_flows == 9000
     assert loaded.redact_headers is False
 
 
 def test_module_settings_loads(monkeypatch):
-    monkeypatch.setenv("MITMPROXY_MCP_MCP_TRANSPORT", "sse")
+    monkeypatch.setenv("MITMPROXY_MCP_BODY_PREVIEW_LIMIT", "500")
     reloaded = importlib.reload(config)
-    assert reloaded.settings.mcp_transport == "sse"
+    assert reloaded.settings.body_preview_limit == 500

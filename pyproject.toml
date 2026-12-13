@@ -1,14 +1,29 @@
 [project]
-name = "mitmproxy-mcp"
+name = "mitmproxy-mcp-addon"
 version = "0.1.0"
-description = "MCP server for inspecting mitmproxy traffic"
+description = "Addon-first MCP server that turns mitmproxy into a live interface for AI agents"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
-    "mcp>=1.27.0",
+    # mcp 2.x renamed FastMCP and changed other APIs this addon uses.
+    "mcp>=1.27.0,<2",
     "mitmproxy>=12.2.1",
 ]
+
+[project.scripts]
+mitmproxy-mcp-addon = "mitmproxy_mcp_addon.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/lups2000/mitmproxy-MCP"
+Issues = "https://github.com/lups2000/mitmproxy-MCP/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mitmproxy_mcp_addon"]
 
 [dependency-groups]
 dev = [

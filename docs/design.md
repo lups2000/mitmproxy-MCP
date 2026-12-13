@@ -186,7 +186,8 @@ This project is intentionally addon-first.
 That means:
 
 - the MCP server is embedded inside a running mitmproxy instance
-- the canonical runtime path is loading `addon.py`
+- the addon is loaded with mitmproxy's `-s` option, either by the `mitmproxy-mcp-addon`
+  launcher or by hand (`mitmweb -s addon.py`)
 - the project is not centered around a standalone `stdio` server
 
 Why:
@@ -327,33 +328,35 @@ This is normal mitmproxy behavior, not necessarily a bug.
 
 ## Current Code Layout
 
-- [addon.py](/Users/matte/Desktop/mitmproxy-MCP/addon.py)
-  Thin top-level addon entry point.
-- [core/addon.py](/Users/matte/Desktop/mitmproxy-MCP/core/addon.py)
+- [addon.py](../addon.py)
+  Thin top-level addon entry point for running from a clone with `-s addon.py`.
+- [mitmproxy_mcp_addon/cli.py](../mitmproxy_mcp_addon/cli.py)
+  The `mitmproxy-mcp-addon` launcher: starts mitmweb, mitmdump, or the console UI with the addon loaded.
+- [mitmproxy_mcp_addon/script/mitmproxy_mcp_addon_script.py](../mitmproxy_mcp_addon/script/mitmproxy_mcp_addon_script.py)
+  The addon script the launcher passes to `-s` in an installed package.
+- [mitmproxy_mcp_addon/addon.py](../mitmproxy_mcp_addon/addon.py)
   Main mitmproxy addon, runtime wiring, signal subscriptions, projection sync.
-- [core/controllers/mitmproxy_controller.py](/Users/matte/Desktop/mitmproxy-MCP/core/controllers/mitmproxy_controller.py)
+- [mitmproxy_mcp_addon/controllers/mitmproxy_controller.py](../mitmproxy_mcp_addon/controllers/mitmproxy_controller.py)
   Main native mitmproxy control bridge composed from controller modules.
-- [core/controllers/flows.py](/Users/matte/Desktop/mitmproxy-MCP/core/controllers/flows.py)
+- [mitmproxy_mcp_addon/controllers/flows.py](../mitmproxy_mcp_addon/controllers/flows.py)
   Native flow control operations.
-- [core/controllers/options.py](/Users/matte/Desktop/mitmproxy-MCP/core/controllers/options.py)
+- [mitmproxy_mcp_addon/controllers/options.py](../mitmproxy_mcp_addon/controllers/options.py)
   Native mitmproxy option inspection and mutation.
-- [core/controllers/transfer.py](/Users/matte/Desktop/mitmproxy-MCP/core/controllers/transfer.py)
+- [mitmproxy_mcp_addon/controllers/transfer.py](../mitmproxy_mcp_addon/controllers/transfer.py)
   Import and export operations.
-- [core/store.py](/Users/matte/Desktop/mitmproxy-MCP/core/store.py)
+- [mitmproxy_mcp_addon/store.py](../mitmproxy_mcp_addon/store.py)
   `FlowProjectionStore` read model.
-- [core/server.py](/Users/matte/Desktop/mitmproxy-MCP/core/server.py)
+- [mitmproxy_mcp_addon/server.py](../mitmproxy_mcp_addon/server.py)
   MCP registration entry point.
-- [core/tools](/Users/matte/Desktop/mitmproxy-MCP/core/tools)
+- [mitmproxy_mcp_addon/tools](../mitmproxy_mcp_addon/tools)
   Grouped MCP tool modules for read, control, transfer, marks, and options.
-- [core/models.py](/Users/matte/Desktop/mitmproxy-MCP/core/models.py)
+- [mitmproxy_mcp_addon/models.py](../mitmproxy_mcp_addon/models.py)
   Flow summary/detail models.
-- [core/privacy.py](/Users/matte/Desktop/mitmproxy-MCP/core/privacy.py)
+- [mitmproxy_mcp_addon/privacy.py](../mitmproxy_mcp_addon/privacy.py)
   Redaction logic.
-- [core/config.py](/Users/matte/Desktop/mitmproxy-MCP/core/config.py)
-  Environment-backed settings.
-- [core/runtime.py](/Users/matte/Desktop/mitmproxy-MCP/core/runtime.py)
-  Embedded MCP runtime startup.
-- [core/markers.py](/Users/matte/Desktop/mitmproxy-MCP/core/markers.py)
+- [mitmproxy_mcp_addon/config.py](../mitmproxy_mcp_addon/config.py)
+  Environment-backed settings (flow limit, preview size, redaction).
+- [mitmproxy_mcp_addon/markers.py](../mitmproxy_mcp_addon/markers.py)
   Marker normalization.
 
 ## Why This Direction Is Good

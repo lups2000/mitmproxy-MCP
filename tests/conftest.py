@@ -13,10 +13,10 @@ from mitmproxy.addons import savehar
 from mitmproxy.addons import view
 from mitmproxy.test import taddons
 
-from core.addon import MCPFlowCaptureAddon
-from core.controllers import mitmproxy_controller
-from core.server import mcp
-from core.store import flow_projection_store
+from mitmproxy_mcp_addon.addon import MCPFlowCaptureAddon
+from mitmproxy_mcp_addon.controllers import mitmproxy_controller
+from mitmproxy_mcp_addon.server import mcp
+from mitmproxy_mcp_addon.store import flow_projection_store
 from tests.helpers import make_http_flow
 
 
@@ -66,7 +66,7 @@ def addon_env(monkeypatch):
         def start(self):
             return None
 
-    monkeypatch.setattr("core.addon.threading.Thread", DummyThread)
+    monkeypatch.setattr("mitmproxy_mcp_addon.addon.threading.Thread", DummyThread)
     monkeypatch.setattr(addon, "_run_mcp_server", lambda transport: None)
 
     with taddons.context(

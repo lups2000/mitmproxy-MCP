@@ -6,17 +6,17 @@
 [![MCP](https://img.shields.io/badge/MCP-Model%20Context%20Protocol-6f42c1.svg)](https://modelcontextprotocol.io/)
 [![mitmproxy](https://img.shields.io/badge/mitmproxy-addon--first-orange.svg)](https://github.com/mitmproxy/mitmproxy)
 
-`mitmproxy-mcp` is an MCP server embedded inside [`mitmproxy`](https://github.com/mitmproxy/mitmproxy).
+`mitmproxy-mcp-addon` is an MCP server embedded inside [`mitmproxy`](https://github.com/mitmproxy/mitmproxy).
 
 The goal is simple:
 
 > make `mitmproxy` available to agents the way `mitmweb` makes it available to humans
 
-Architecture and rationale live in [docs/design.md](/Users/matte/Desktop/mitmproxy-MCP/docs/design.md).
+Architecture and rationale live in [docs/design.md](https://github.com/lups2000/mitmproxy-MCP/blob/master/docs/design.md).
 
-`mitmproxy` is installed as a project dependency, but this MCP still must run inside
-`mitmproxy`, `mitmweb`, or `mitmdump` with the addon enabled. It is not a standalone
-MCP process on its own.
+The MCP server always runs inside a `mitmproxy`, `mitmweb`, or `mitmdump` process as an
+addon. The `mitmproxy-mcp-addon` command only starts one of those tools with the addon
+already loaded.
 
 ## What It Offers
 
@@ -37,7 +37,7 @@ Important product constraint:
 - this project is **addon-first**
 - it is **not** a standalone `stdio` MCP server
 
-## Tool Overview (20 Tools)
+## Tool Overview (23 Tools)
 
 ### Read / inspect
 
@@ -79,53 +79,87 @@ Important product constraint:
 
 ## Quick Start
 
-Requirements:
+You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (`brew install uv`
+or `curl -LsSf https://astral.sh/uv/install.sh | sh`).
 
-- Python `>= 3.12`
-- `uv`
-
-Install:
+Try it without installing:
 
 ```bash
-uv sync
+uvx mitmproxy-mcp-addon
 ```
 
-Optional virtualenv activation:
+Or install it once and keep the `mitmproxy-mcp-addon` command:
 
 ```bash
-source .venv/bin/activate
+uv tool install mitmproxy-mcp-addon      # or: pipx install mitmproxy-mcp-addon
 ```
 
-To use this MCP, run it through `mitmproxy`, `mitmweb`, or `mitmdump`.
-This repository does not provide a standalone MCP process outside the mitmproxy runtime.
-
-Run with `mitmweb`:
+Then connect your agent, for example Claude Code:
 
 ```bash
-.venv/bin/mitmweb -s addon.py --set mcp_transport=streamable-http --set mcp_port=8000
+claude mcp add --transport http mitmproxy-mcp http://127.0.0.1:8000/mcp
 ```
 
-You can also use:
+Point your app, browser, or `curl` at the proxy on `127.0.0.1:8080`. For HTTPS, trust
+mitmproxy's CA certificate as described in the
+[mitmproxy certificate docs](https://docs.mitmproxy.org/stable/concepts/certificates/).
 
-- `mitmproxy` for the interactive terminal UI
-- `mitmdump` for headless mode
-
-Example:
+### Choose a mitmproxy tool
 
 ```bash
-.venv/bin/mitmproxy -s addon.py --set mcp_transport=streamable-http --set mcp_port=8000
+mitmproxy-mcp-addon web     # mitmweb, the browser UI (default)
+mitmproxy-mcp-addon dump    # mitmdump, no UI
+mitmproxy-mcp-addon tui     # mitmproxy console UI (macOS, Linux, or WSL)
 ```
 
-Headless:
+Everything after the command goes to the tool unchanged, so the usual mitmproxy options work:
 
 ```bash
-.venv/bin/mitmdump -s addon.py --set mcp_transport=streamable-http --set mcp_port=8000
+mitmproxy-mcp-addon dump -p 9090 -w traffic.mitm
+mitmproxy-mcp-addon web --set mcp_port=8100
 ```
 
+Run `mitmproxy-mcp-addon --help` for the launcher's options, or
+`mitmproxy-mcp-addon dump --help` for the tool's own options.
+
+In `web` and `tui` mode, agents see every flow mitmproxy holds, the same as the UI.
 mitmdump doesn't keep flows in memory by itself, so under mitmdump the addon keeps the
-newest `MITMPROXY_MCP_MAX_FLOWS` flows (default 1000) and drops older ones. Memory stays
+newest `MITMPROXY_MCP_MAX_FLOWS` flows (default 5000) and drops older ones. Memory stays
 flat even if mitmdump runs for a long time. To keep the full history, also pass
 `-w traffic.mitm` and load the part you need with `import_flows`.
+
+### Use your own mitmproxy installation
+
+If mitmproxy is installed with pip in a Python environment where you can also install
+`mitmproxy-mcp-addon`, load the addon with `-s`:
+
+```bash
+pip install mitmproxy-mcp-addon
+mitmdump -s "$(mitmproxy-mcp-addon addon-path)"
+```
+
+This doesn't work with the Homebrew formula or the standalone mitmproxy binaries,
+because they ship their own Python environment where the addon's dependencies can't
+be installed.
+
+### Run from a clone
+
+For development, or to try the latest unreleased code:
+
+```bash
+git clone https://github.com/lups2000/mitmproxy-MCP
+cd mitmproxy-MCP
+uv sync
+uv run mitmproxy-mcp-addon web
+```
+
+`.venv/bin/mitmweb -s addon.py` (or `mitmdump`, `mitmproxy`) still works from the clone too.
+
+To run the latest code from GitHub without cloning:
+
+```bash
+uvx --from git+https://github.com/lups2000/mitmproxy-MCP mitmproxy-mcp-addon
+```
 
 Default endpoints:
 
@@ -248,26 +282,28 @@ For SSE, use:
 
 ## Configuration
 
-Environment variables are supported through `.env`.
+Hosts and ports are regular mitmproxy options, so pass them on the command line:
 
-Main settings:
+- proxy: `-p 9090`, or `--listen-host` and `--mode` as in plain mitmproxy
+- mitmweb UI: `--set web_port=8082`
+- MCP server: `--set mcp_host=127.0.0.1`, `--set mcp_port=8100`, `--set mcp_transport=sse`
 
-- `MITMPROXY_MCP_PROXY_HOST`
-- `MITMPROXY_MCP_PROXY_PORT`
-- `MITMPROXY_MCP_MCP_HOST`
-- `MITMPROXY_MCP_MCP_PORT`
-- `MITMPROXY_MCP_MCP_TRANSPORT`
-- `MITMPROXY_MCP_MAX_FLOWS`
-- `MITMPROXY_MCP_BODY_PREVIEW_LIMIT`
+```bash
+mitmproxy-mcp-addon web -p 9090 --set web_port=8082 --set mcp_port=8100
+```
 
-Redaction settings:
+The remaining settings are environment variables, for example
+`MITMPROXY_MCP_MAX_FLOWS=10000 mitmproxy-mcp-addon dump`.
+
+- `MITMPROXY_MCP_MAX_FLOWS`: flows kept under mitmdump (default 5000). No effect in mitmweb or the console UI, which keep every flow
+- `MITMPROXY_MCP_BODY_PREVIEW_LIMIT`: characters of each body included in flow details (default 200)
+
+Redaction settings (all default to `true`):
 
 - `MITMPROXY_MCP_REDACTION_ENABLED`
 - `MITMPROXY_MCP_REDACT_HEADERS`
 - `MITMPROXY_MCP_REDACT_QUERY_PARAMS`
 - `MITMPROXY_MCP_REDACT_BODY_PREVIEWS`
-
-See `.env.example` for actual values.
 
 ## Privacy
 

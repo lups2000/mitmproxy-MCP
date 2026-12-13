@@ -9,6 +9,7 @@ from mitmproxy import ctx
 from mitmproxy import http
 from mitmproxy.addons import view as view_addon
 
+from .config import settings
 from .controllers import mitmproxy_controller
 from .server import mcp
 from .server import run_transport_async
@@ -47,7 +48,8 @@ class MCPFlowCaptureAddon:
         mitmweb and the console UI load a view, but mitmdump doesn't, because it is
         designed to stream flows without keeping them. The MCP read model and flow
         commands such as view.flows.resolve need a view, so add one here. That view is
-        kept to the newest max_flows flows so a long-running mitmdump has flat memory.
+        kept to the newest MITMPROXY_MCP_MAX_FLOWS flows so a long-running mitmdump has
+        flat memory.
         """
         if master.addons.get("view") is not None:
             return
@@ -55,8 +57,8 @@ class MCPFlowCaptureAddon:
         setattr(owned_view, _OWNED_VIEW_ATTR, True)
         master.addons.add(owned_view)
         logger.info(
-            "No flow view found (mitmdump), so mitmproxy-mcp added one that keeps the newest %s flows.",
-            flow_projection_store.max_flows,
+            "No flow view found (mitmdump), so mitmproxy-mcp-addon added one that keeps the newest %s flows.",
+            settings.max_flows,
         )
 
     def running(self) -> None:
@@ -66,6 +68,7 @@ class MCPFlowCaptureAddon:
         transport = ctx.options.mcp_transport
         mitmproxy_controller.attach_master(ctx.master)
         self._connect_view_signals()
+        self._apply_flow_limit()
         self._sync_from_mitmproxy_view()
         mcp.settings.host = ctx.options.mcp_host
         mcp.settings.port = ctx.options.mcp_port
@@ -78,10 +81,37 @@ class MCPFlowCaptureAddon:
         )
         self._mcp_thread.start()
 
-        logger.info("MCP server started on %s:%s via %s", ctx.options.mcp_host, ctx.options.mcp_port, transport)
+        logger.info("Starting MCP server on %s:%s via %s", ctx.options.mcp_host, ctx.options.mcp_port, transport)
 
     def _run_mcp_server(self, transport: str) -> None:
-        asyncio.run(run_transport_async(transport))
+        try:
+            asyncio.run(run_transport_async(transport))
+        except SystemExit:
+            # uvicorn logs the reason (usually "address already in use") and calls sys.exit(),
+            # which would otherwise end this thread silently while the proxy keeps running.
+            self._log_mcp_server_stopped(exc_info=False)
+        except Exception:
+            self._log_mcp_server_stopped(exc_info=True)
+
+    def _log_mcp_server_stopped(self, exc_info: bool) -> None:
+        # Runs in the MCP thread; mitmproxy's log handler hands records to its event loop safely.
+        logger.error(
+            "MCP server on %s:%s stopped, so agents can't connect. The proxy keeps running. "
+            "If the port is in use, choose another with --set mcp_port=PORT.",
+            mcp.settings.host,
+            mcp.settings.port,
+            exc_info=exc_info,
+        )
+
+    def _apply_flow_limit(self) -> None:
+        """Make the projection store keep the same flows as mitmproxy's view.
+
+        mitmweb and the console UI keep every flow, so the store keeps every flow too
+        and agents see what humans see. A view this addon created (mitmdump) is
+        limited to MITMPROXY_MCP_MAX_FLOWS, and the store uses the same limit.
+        """
+        owns_view = self._view is not None and getattr(self._view, _OWNED_VIEW_ATTR, False)
+        flow_projection_store.max_flows = settings.max_flows if owns_view else None
 
     def done(self) -> None:
         self._disconnect_view_signals()
@@ -129,6 +159,8 @@ class MCPFlowCaptureAddon:
         # Only trim a view this addon created; mitmweb and the console UI manage their own.
         view = self._view
         if view is None or not getattr(view, _OWNED_VIEW_ATTR, False):
+            return
+        if flow_projection_store.max_flows is None:
             return
         excess = view.store_count() - flow_projection_store.max_flows
         if excess <= 0:

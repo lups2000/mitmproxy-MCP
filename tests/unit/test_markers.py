@@ -1,4 +1,4 @@
-from core.markers import normalize_marker
+from mitmproxy_mcp_addon.markers import normalize_marker
 
 
 def test_normalize_marker_color_name():

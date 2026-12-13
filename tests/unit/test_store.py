@@ -1,4 +1,4 @@
-from core.store import FlowProjectionStore, _preview_bytes
+from mitmproxy_mcp_addon.store import FlowProjectionStore, _preview_bytes
 from tests.helpers import make_http_flow
 
 
@@ -138,3 +138,15 @@ def test_build_redacted_url_non_default_port(sample_flow):
     sample_flow.request.port = 8443
     detail = store.add_from_mitmproxy_flow(sample_flow)
     assert ":8443" in detail.url
+
+
+def test_store_without_limit_keeps_every_flow():
+    store = FlowProjectionStore()
+    flows = [make_http_flow() for _ in range(2000)]
+    for flow in flows:
+        store.add_from_mitmproxy_flow(flow)
+
+    assert store.get_flow_count() == 2000
+
+    store.replace_from_mitmproxy_flows(flows)
+    assert store.get_flow_count() == 2000

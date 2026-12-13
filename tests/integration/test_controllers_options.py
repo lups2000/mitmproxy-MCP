@@ -1,7 +1,7 @@
 import pytest
 from mitmproxy.addons import script
 
-from core.controllers.mitmproxy_controller import MitmproxyController
+from mitmproxy_mcp_addon.controllers.mitmproxy_controller import MitmproxyController
 
 
 def test_option_commands_require_running_mitmproxy():

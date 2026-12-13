@@ -17,7 +17,9 @@ from .privacy import redact_query_items
 
 
 class FlowProjectionStore:
-    def __init__(self, max_flows: int = settings.max_flows) -> None:
+    def __init__(self, max_flows: int | None = None) -> None:
+        # None keeps every flow, so the store matches mitmproxy's view. The addon
+        # sets a limit only when it created the view itself (mitmdump).
         self.max_flows = max_flows
         self._lock = threading.RLock()
         self._flows: OrderedDict[str, FlowDetail] = OrderedDict()
@@ -32,7 +34,7 @@ class FlowProjectionStore:
 
             self._flows[flow_detail.id] = flow_detail
 
-            if len(self._flows) > self.max_flows:
+            if self.max_flows is not None and len(self._flows) > self.max_flows:
                 self._flows.popitem(last=False)
 
             return flow_detail
@@ -130,7 +132,8 @@ class FlowProjectionStore:
         with self._lock:
             self._flows.clear()
 
-            for flow_detail in normalized_flows[-self.max_flows :]:
+            kept_flows = normalized_flows if self.max_flows is None else normalized_flows[-self.max_flows :]
+            for flow_detail in kept_flows:
                 self._flows[flow_detail.id] = flow_detail
 
     def _filter_flows(

@@ -1,6 +1,6 @@
 import json
 
-from core import privacy
+from mitmproxy_mcp_addon import privacy
 
 
 def test_redact_headers_sensitive_values(monkeypatch):
