@@ -37,12 +37,13 @@ Important product constraint:
 - this project is **addon-first**
 - it is **not** a standalone `stdio` MCP server
 
-## Tool Overview (25 Tools)
+## Tool Overview (26 Tools)
 
 ### Read / inspect
 
 - `list_captured_flows`: browse redacted flow summaries with filtering, sorting, and pagination
-- `get_captured_flow`: inspect one flow in detail
+- `get_captured_flow`: inspect one flow in detail, with short body previews
+- `get_flow_body`: read a whole request or response body, decompressed and redacted, in pages
 - `get_flow_count`: count flows matching the same filters
 - `diff_flows`: compare two redacted captured flows field by field
 - `list_marked_flows`: show flows that currently have a mitmproxy marker
@@ -316,7 +317,7 @@ Redaction settings (all default to `true`):
 - `MITMPROXY_MCP_REDACTION_ENABLED`
 - `MITMPROXY_MCP_REDACT_HEADERS`
 - `MITMPROXY_MCP_REDACT_QUERY_PARAMS`
-- `MITMPROXY_MCP_REDACT_BODY_PREVIEWS`
+- `MITMPROXY_MCP_REDACT_BODY_PREVIEWS`: applies to `get_flow_body` as well as previews
 
 ## Privacy
 
@@ -326,9 +327,9 @@ Current redaction includes:
 
 - sensitive headers, such as `Authorization` and `Cookie`
 - sensitive query parameters, such as `token` and `api_key`
-- secret-like fields, such as `password` and `token`, in JSON and form-encoded body previews.
-  The whole body is redacted before the preview is cut, so secrets near the start of long
-  bodies don't leak
+- secret-like fields, such as `password` and `token`, in JSON and form-encoded bodies, both in
+  previews and in `get_flow_body`. The whole body is redacted before it's cut into a preview or
+  pages, so secrets can't leak at a cut
 
 Other body formats, such as XML or multipart uploads, aren't redacted.
 

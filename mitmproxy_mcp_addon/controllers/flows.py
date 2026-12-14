@@ -12,6 +12,9 @@ from mitmproxy import flow as mitm_flow
 from mitmproxy import http
 from mitmproxy.master import Master
 
+from ..bodies import BodySource
+from ..bodies import read_body
+
 T = TypeVar("T")
 
 
@@ -239,6 +242,19 @@ class FlowController:
                 result.set_exception(exc)
 
         master.event_loop.call_soon_threadsafe(_duplicate_flow)
+        return result.result(timeout=5)
+
+    def get_body_source(self, flow_id: str, side: str) -> BodySource:
+        master = self._require_master()
+        result: Future[BodySource] = Future()
+
+        def _read_body() -> None:
+            try:
+                result.set_result(read_body(self._resolve_http_flow(master, flow_id), side))
+            except Exception as exc:
+                result.set_exception(exc)
+
+        master.event_loop.call_soon_threadsafe(_read_body)
         return result.result(timeout=5)
 
     def resolve_flow_ids(self, flow_filter: str) -> list[str]:

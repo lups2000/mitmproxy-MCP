@@ -85,6 +85,25 @@ def redact_body_preview(text: str, limit: int | None = None) -> str:
     return json.dumps(redacted, ensure_ascii=True)[:limit]
 
 
+def body_redaction_enabled() -> bool:
+    return settings.redaction_enabled and settings.redact_body_previews
+
+
+def redact_body(text: str, pretty: bool = False) -> str:
+    """Redact secret fields in a whole body. pretty indents JSON bodies."""
+    redact = body_redaction_enabled()
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return _redact_text(text) if redact else text
+
+    if redact:
+        parsed = _redact_json_value(parsed)
+    elif not pretty:
+        return text
+    return json.dumps(parsed, ensure_ascii=False, indent=2 if pretty else None)
+
+
 # A JSON object key followed by its colon, such as `"password": `.
 _JSON_KEY_PATTERN = re.compile(r'"((?:[^"\\]|\\.){1,100})"\s*:\s*')
 # A form field at the start of the text or after "&", such as `password=hunter2`.

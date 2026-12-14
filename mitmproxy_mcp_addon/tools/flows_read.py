@@ -1,5 +1,9 @@
+from typing import Literal
+
 from mcp.server.fastmcp import FastMCP
 
+from ..bodies import DEFAULT_PAGE_CHARS
+from ..bodies import build_body_page
 from ..controllers import mitmproxy_controller
 from ..store import SortField
 from ..store import flow_projection_store
@@ -39,7 +43,8 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         transport errors.
         Flows are listed in arrival order unless sort_by is set; use descending=true for
         the slowest or largest first. Flows without a value come last. limit and offset
-        apply after sorting.
+        apply after sorting. response_transfer_size is the size sent over the network,
+        as shown in the mitmproxy UI; response_body_size is the size after decompression.
         """
         return flow_projection_store.list_flows(
             limit=limit,
@@ -62,10 +67,32 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         This reads from the MCP flow projection and returns detailed request,
         response, marker, comment, interception, and error information for one flow.
         Use this after list_captured_flows when you need more detail before acting.
+        Body previews are cut short; use get_flow_body to read a whole body.
         flow_id must be a mitmproxy flow id returned by list_captured_flows,
         list_marked_flows, get_intercepted_flows, or another flow tool result.
         """
         return flow_projection_store.get_flow(flow_id)
+
+    @mcp.tool()
+    def get_flow_body(
+        flow_id: str,
+        side: Literal["request", "response"] = "response",
+        offset: int = 0,
+        max_chars: int = DEFAULT_PAGE_CHARS,
+        pretty: bool = False,
+    ) -> dict:
+        """Read the full, decompressed body of one flow's request or response.
+
+        get_captured_flow only includes a short preview; use this to read the whole body.
+        Secret fields in JSON and form bodies are redacted, as in the previews.
+        Long bodies come in pages of up to max_chars characters (at most 100000): while
+        has_more is true, call again with offset set to next_offset. pretty=true indents
+        JSON so it's easier to read. Binary bodies such as images return only their
+        content type and size. If the body isn't available, for example because there's
+        no response yet, available is false and reason explains why.
+        """
+        source = mitmproxy_controller.get_body_source(flow_id, side)
+        return build_body_page(source, offset, max_chars, pretty)
 
     @mcp.tool()
     def get_flow_count(

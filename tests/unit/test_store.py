@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import pytest
@@ -313,3 +314,45 @@ def test_unknown_sort_field_is_rejected(sortable_store):
 
     with pytest.raises(ValueError, match="sort_by"):
         store.list_flows(sort_by="host")
+
+
+def _gzip_flow(content: bytes):
+    flow = make_http_flow(response_body=b"")
+    flow.response.headers["content-encoding"] = "gzip"
+    flow.response.raw_content = gzip.compress(content)
+    return flow
+
+
+def test_transfer_size_is_the_compressed_size():
+    store = FlowProjectionStore()
+    content = b"a" * 10_000
+    flow = _gzip_flow(content)
+    store.add_from_mitmproxy_flow(flow)
+
+    for result in (store.get_flow(flow.id), store.list_flows()[0]):
+        assert result["response_body_size"] == len(content)
+        assert result["response_transfer_size"] == len(flow.response.raw_content)
+        assert result["response_transfer_size"] < result["response_body_size"]
+
+
+def test_sort_by_transfer_size():
+    store = FlowProjectionStore()
+    compressible = _gzip_flow(b"a" * 100_000)
+    incompressible = make_http_flow(response_body=bytes(range(256)) * 40)
+    store.add_from_mitmproxy_flow(compressible)
+    store.add_from_mitmproxy_flow(incompressible)
+
+    by_body = store.list_flows(sort_by="response_body_size", descending=True)
+    by_transfer = store.list_flows(sort_by="response_transfer_size", descending=True)
+    assert by_body[0]["id"] == compressible.id
+    assert by_transfer[0]["id"] == incompressible.id
+
+
+def test_broken_compression_doesnt_break_the_flow():
+    store = FlowProjectionStore()
+    flow = make_http_flow(response_body=b"")
+    flow.response.headers["content-encoding"] = "gzip"
+    flow.response.raw_content = b"not gzip data"
+    store.add_from_mitmproxy_flow(flow)
+
+    assert store.get_flow(flow.id)["response_transfer_size"] == len(b"not gzip data")

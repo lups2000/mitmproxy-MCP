@@ -20,6 +20,7 @@ class FlowSummary:
     response_content_type: str
     request_body_size: int
     response_body_size: int
+    response_transfer_size: int
     marked: bool
     marker: str | None
     comment: str
@@ -48,6 +49,7 @@ class FlowDetail:
     response_content_type: str
     request_body_size: int
     response_body_size: int
+    response_transfer_size: int
     request_headers: dict[str, str]
     response_headers: dict[str, str]
     request_body_preview: str

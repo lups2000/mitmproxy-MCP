@@ -19,7 +19,7 @@ from .privacy import redact_headers
 from .privacy import redact_query_items
 
 
-SortField = Literal["timestamp", "duration_ms", "request_body_size", "response_body_size"]
+SortField = Literal["timestamp", "duration_ms", "request_body_size", "response_body_size", "response_transfer_size"]
 SORT_FIELDS: tuple[str, ...] = get_args(SortField)
 
 
@@ -207,8 +207,11 @@ class FlowProjectionStore:
         # request.path includes the query string, which may only appear redacted.
         path = flow.request.path.split("?", 1)[0]
         redacted_url = self._build_redacted_url(flow, host, path, redacted_query)
-        request_body_preview = _preview_bytes(flow.request.content)
-        response_body_preview = _preview_bytes(response.content) if response else ""
+        # strict=False returns the raw body instead of raising when decompression fails.
+        request_content = flow.request.get_content(strict=False) or b""
+        response_content = (response.get_content(strict=False) or b"") if response else b""
+        request_body_preview = _preview_bytes(request_content)
+        response_body_preview = _preview_bytes(response_content)
 
         return FlowDetail(
             id=flow.id,
@@ -230,8 +233,9 @@ class FlowProjectionStore:
             intercepted=flow.intercepted,
             request_content_type=redacted_request_headers.get("content-type", ""),
             response_content_type=redacted_response_headers.get("content-type", ""),
-            request_body_size=len(flow.request.content or b""),
-            response_body_size=len(response.content or b"") if response else 0,
+            request_body_size=len(request_content),
+            response_body_size=len(response_content),
+            response_transfer_size=len(response.raw_content or b"") if response else 0,
             request_headers=redacted_request_headers,
             response_headers=redacted_response_headers,
             request_body_preview=request_body_preview,
@@ -260,6 +264,7 @@ class FlowProjectionStore:
             response_content_type=flow.response_content_type,
             request_body_size=flow.request_body_size,
             response_body_size=flow.response_body_size,
+            response_transfer_size=flow.response_transfer_size,
             marked=flow.marked,
             marker=flow.marker,
             comment=flow.comment,
