@@ -21,8 +21,7 @@ Architecture and rationale: [docs/design.md](https://github.com/lups2000/mitmpro
 
 ## Quick start
 
-1. Install [`uv`](https://docs.astral.sh/uv/getting-started/installation/):
-   `brew install uv` or `curl -LsSf https://astral.sh/uv/install.sh | sh`.
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. Start mitmproxy with the MCP built in. Try it without installing:
 
    ```bash
