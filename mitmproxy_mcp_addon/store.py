@@ -6,6 +6,8 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 import threading
 from typing import Any
+from typing import Literal
+from typing import get_args
 
 from mitmproxy import http
 
@@ -15,6 +17,10 @@ from .models import FlowSummary
 from .privacy import redact_body_preview
 from .privacy import redact_headers
 from .privacy import redact_query_items
+
+
+SortField = Literal["timestamp", "duration_ms", "request_body_size", "response_body_size"]
+SORT_FIELDS: tuple[str, ...] = get_args(SortField)
 
 
 class FlowProjectionStore:
@@ -49,7 +55,11 @@ class FlowProjectionStore:
         status_code: int | None = None,
         path_contains: str | None = None,
         flow_ids: Collection[str] | None = None,
+        sort_by: str | None = None,
+        descending: bool = False,
     ) -> list[dict[str, Any]]:
+        if sort_by is not None and sort_by not in SORT_FIELDS:
+            raise ValueError(f"Unsupported sort_by {sort_by!r}. Supported values: {', '.join(SORT_FIELDS)}.")
         with self._lock:
             matching_flows = self._filter_flows(
                 marked=marked,
@@ -61,6 +71,8 @@ class FlowProjectionStore:
                 path_contains=path_contains,
                 flow_ids=flow_ids,
             )
+        if sort_by is not None:
+            matching_flows = _sorted_flows(matching_flows, sort_by, descending)
         paginated_flows = matching_flows[offset : offset + limit]
         return [asdict(self._to_summary(flow)) for flow in paginated_flows]
 
@@ -259,6 +271,13 @@ class FlowProjectionStore:
         host_part = f"[{host}]" if ":" in host else host
         query_part = f"?{redacted_query}" if redacted_query else ""
         return f"{flow.request.scheme}://{host_part}{port_part}{path}{query_part}"
+
+
+def _sorted_flows(flows: list[FlowDetail], sort_by: str, descending: bool) -> list[FlowDetail]:
+    with_value = [flow for flow in flows if getattr(flow, sort_by) is not None]
+    without_value = [flow for flow in flows if getattr(flow, sort_by) is None]
+    with_value.sort(key=lambda flow: getattr(flow, sort_by), reverse=descending)
+    return with_value + without_value
 
 
 def _duration_ms(flow: http.HTTPFlow) -> int | None:

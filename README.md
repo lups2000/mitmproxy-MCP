@@ -41,7 +41,7 @@ Important product constraint:
 
 ### Read / inspect
 
-- `list_captured_flows`: browse redacted flow summaries with filtering and pagination
+- `list_captured_flows`: browse redacted flow summaries with filtering, sorting, and pagination
 - `get_captured_flow`: inspect one flow in detail
 - `get_flow_count`: count flows matching the same filters
 - `diff_flows`: compare two redacted captured flows field by field

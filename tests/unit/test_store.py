@@ -270,3 +270,46 @@ def test_duration_is_empty_without_a_finished_response():
     store.add_from_mitmproxy_flow(pending)
 
     assert store.get_flow(pending.id)["duration_ms"] is None
+
+
+@pytest.fixture
+def sortable_store():
+    store = FlowProjectionStore()
+    flows = {
+        "fast": _timed_flow(start=1_000.0, end=1_000.1),
+        "slow": _timed_flow(start=2_000.0, end=2_003.0),
+        "pending": _timed_flow(start=3_000.0, end=None),
+        "medium": _timed_flow(start=4_000.0, end=4_001.0),
+    }
+    flows["slow"].response.content = b"x" * 500
+    for flow in flows.values():
+        store.add_from_mitmproxy_flow(flow)
+    names = {flow.id: name for name, flow in flows.items()}
+    return store, lambda results: [names[result["id"]] for result in results]
+
+
+def test_sort_by_duration_puts_flows_without_duration_last(sortable_store):
+    store, names = sortable_store
+
+    assert names(store.list_flows(sort_by="duration_ms", descending=True)) == ["slow", "medium", "fast", "pending"]
+    assert names(store.list_flows(sort_by="duration_ms")) == ["fast", "medium", "slow", "pending"]
+
+
+def test_sort_by_size_and_timestamp(sortable_store):
+    store, names = sortable_store
+
+    assert names(store.list_flows(sort_by="response_body_size", descending=True))[0] == "slow"
+    assert names(store.list_flows(sort_by="timestamp", descending=True)) == ["medium", "pending", "slow", "fast"]
+
+
+def test_sorting_happens_before_pagination(sortable_store):
+    store, names = sortable_store
+
+    assert names(store.list_flows(sort_by="duration_ms", descending=True, limit=1, offset=1)) == ["medium"]
+
+
+def test_unknown_sort_field_is_rejected(sortable_store):
+    store, _ = sortable_store
+
+    with pytest.raises(ValueError, match="sort_by"):
+        store.list_flows(sort_by="host")

@@ -1,6 +1,7 @@
 from mcp.server.fastmcp import FastMCP
 
 from ..controllers import mitmproxy_controller
+from ..store import SortField
 from ..store import flow_projection_store
 
 
@@ -15,6 +16,8 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         method: str | None = None,
         status_code: int | None = None,
         path_contains: str | None = None,
+        sort_by: SortField | None = None,
+        descending: bool = False,
     ) -> list[dict]:
         """List redacted summaries of flows currently present in mitmproxy's view.
 
@@ -33,11 +36,16 @@ def register_flow_read_tools(mcp: FastMCP) -> None:
         All filters are combined with AND semantics. host is the domain as shown in the
         mitmproxy UI and must match exactly. path_contains matches the URL path without the
         query string. error_only includes HTTP 4xx/5xx responses and mitmproxy
-        transport errors. limit and offset are for pagination.
+        transport errors.
+        Flows are listed in arrival order unless sort_by is set; use descending=true for
+        the slowest or largest first. Flows without a value come last. limit and offset
+        apply after sorting.
         """
         return flow_projection_store.list_flows(
             limit=limit,
             offset=offset,
+            sort_by=sort_by,
+            descending=descending,
             flow_ids=_matching_flow_ids(flow_filter),
             marked=None,
             error_only=error_only,
