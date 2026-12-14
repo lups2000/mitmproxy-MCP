@@ -5,6 +5,7 @@ from dataclasses import dataclass
 class FlowSummary:
     id: str
     timestamp: str
+    duration_ms: int | None
     method: str
     host: str
     path: str
@@ -28,6 +29,7 @@ class FlowSummary:
 class FlowDetail:
     id: str
     timestamp: str
+    duration_ms: int | None
     method: str
     url: str
     scheme: str

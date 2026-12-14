@@ -29,10 +29,7 @@ class FlowProjectionStore:
         flow_detail = self._normalize_flow(flow)
 
         with self._lock:
-            # Preserve insertion order while allowing O(1) lookup by flow id.
-            if flow_detail.id in self._flows:
-                del self._flows[flow_detail.id]
-
+            # Updating a key keeps its position, so flows stay in arrival order.
             self._flows[flow_detail.id] = flow_detail
 
             if self.max_flows is not None and len(self._flows) > self.max_flows:
@@ -203,7 +200,8 @@ class FlowProjectionStore:
 
         return FlowDetail(
             id=flow.id,
-            timestamp=datetime.now(UTC).isoformat(),
+            timestamp=datetime.fromtimestamp(flow.request.timestamp_start, UTC).isoformat(),
+            duration_ms=_duration_ms(flow),
             method=flow.request.method,
             url=redacted_url,
             scheme=flow.request.scheme,
@@ -235,6 +233,7 @@ class FlowProjectionStore:
         return FlowSummary(
             id=flow.id,
             timestamp=flow.timestamp,
+            duration_ms=flow.duration_ms,
             method=flow.method,
             host=flow.host,
             path=flow.path,
@@ -260,6 +259,12 @@ class FlowProjectionStore:
         host_part = f"[{host}]" if ":" in host else host
         query_part = f"?{redacted_query}" if redacted_query else ""
         return f"{flow.request.scheme}://{host_part}{port_part}{path}{query_part}"
+
+
+def _duration_ms(flow: http.HTTPFlow) -> int | None:
+    if not flow.response or not flow.response.timestamp_end:
+        return None
+    return round((flow.response.timestamp_end - flow.request.timestamp_start) * 1000)
 
 
 def _server_address(flow: http.HTTPFlow) -> str | None:

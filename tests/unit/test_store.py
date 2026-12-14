@@ -229,3 +229,44 @@ def test_query_secrets_dont_leak_through_path_or_url():
         assert result["query"] == "user=alice&token=[REDACTED]"
         assert result["url"] == "https://example.com/login?user=alice&token=[REDACTED]"
         assert "abc123" not in json.dumps(result)
+
+
+def _timed_flow(start: float, end: float | None):
+    flow = make_http_flow(status_code=200 if end is not None else None)
+    flow.request.timestamp_start = start
+    if end is not None:
+        flow.response.timestamp_end = end
+    return flow
+
+
+def test_timestamp_is_when_the_request_started():
+    store = FlowProjectionStore()
+    flow = _timed_flow(start=1_779_129_697.25, end=1_779_129_699.5)
+    store.add_from_mitmproxy_flow(flow)
+
+    for result in (store.get_flow(flow.id), store.list_flows()[0]):
+        assert result["timestamp"] == "2026-05-18T18:41:37.250000+00:00"
+        assert result["duration_ms"] == 2250
+
+
+def test_timestamp_and_position_dont_change_when_a_flow_is_updated():
+    store = FlowProjectionStore()
+    first = _timed_flow(start=1_000.0, end=1_001.0)
+    second = _timed_flow(start=2_000.0, end=2_001.0)
+    store.add_from_mitmproxy_flow(first)
+    store.add_from_mitmproxy_flow(second)
+    before = store.get_flow(first.id)["timestamp"]
+
+    first.comment = "checked"
+    store.add_from_mitmproxy_flow(first)
+
+    assert store.get_flow(first.id)["timestamp"] == before
+    assert [flow["id"] for flow in store.list_flows()] == [first.id, second.id]
+
+
+def test_duration_is_empty_without_a_finished_response():
+    store = FlowProjectionStore()
+    pending = _timed_flow(start=1_000.0, end=None)
+    store.add_from_mitmproxy_flow(pending)
+
+    assert store.get_flow(pending.id)["duration_ms"] is None
