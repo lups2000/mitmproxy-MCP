@@ -1,6 +1,6 @@
 [project]
 name = "mitmproxy-mcp-addon"
-version = "0.2.0"
+version = "0.2.1"
 description = "Addon-first MCP server that turns mitmproxy into a live interface for AI agents"
 readme = "README.md"
 requires-python = ">=3.12"
